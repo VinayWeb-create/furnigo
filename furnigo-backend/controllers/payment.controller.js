@@ -3,10 +3,22 @@ const crypto = require('crypto');
 const Booking = require('../models/Booking.model');
 const { Transaction } = require('../models/other.models');
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+let razorpay;
+const isRazorpayPlaceholder = !process.env.RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID === 'your_key_id';
+
+try {
+  if (isRazorpayPlaceholder) {
+    console.warn('⚠️ Razorpay credentials are placeholders. Payments will be disabled.');
+  } else {
+    razorpay = new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET,
+    });
+    console.log('✅ Razorpay initialized');
+  }
+} catch (error) {
+  console.error('❌ Failed to initialize Razorpay:', error.message);
+}
 
 // Create Razorpay order for rent
 exports.createRentOrder = async (req, res) => {
@@ -15,6 +27,10 @@ exports.createRentOrder = async (req, res) => {
     const booking = await Booking.findById(bookingId).populate('listing');
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (booking.renter.toString() !== req.user._id.toString()) return res.status(403).json({ success: false, message: 'Access denied' });
+
+    if (!razorpay) {
+      return res.status(503).json({ success: false, message: 'Payment service currently unavailable' });
+    }
 
     const order = await razorpay.orders.create({
       amount: booking.pricing.baseAmount * 100, // paise
@@ -51,6 +67,10 @@ exports.createDepositOrder = async (req, res) => {
     const { bookingId } = req.body;
     const booking = await Booking.findById(bookingId);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    if (!razorpay) {
+      return res.status(503).json({ success: false, message: 'Payment service currently unavailable' });
+    }
 
     const order = await razorpay.orders.create({
       amount: booking.pricing.securityDeposit * 100,
