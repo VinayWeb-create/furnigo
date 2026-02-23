@@ -63,7 +63,14 @@ io.on('connection', (socket) => {
 });
 
 // MongoDB connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/furnigo')
+const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
+
+if (!mongoUri || mongoUri.includes('localhost')) {
+  console.warn('⚠️ No remote MongoDB URI found. Attempting to connect to local database...');
+}
+
+console.log('📡 Connecting to MongoDB...');
+mongoose.connect(mongoUri || 'mongodb://localhost:27017/furnigo')
   .then(() => {
     console.log('✅ MongoDB connected');
     server.listen(process.env.PORT || 5000, () => {
@@ -71,7 +78,7 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/furnigo')
     });
   })
   .catch((err) => {
-    console.error('❌ MongoDB connection error:', err);
+    console.error('❌ MongoDB connection error:', err.message);
     process.exit(1);
   });
 
