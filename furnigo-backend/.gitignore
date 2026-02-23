@@ -1,0 +1,11 @@
+# node_modules
+node_modules/
+
+# environment variables
+.env
+
+# logs
+npm-debug.log*
+
+# system files
+.DS_Store
